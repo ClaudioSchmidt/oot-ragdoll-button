@@ -5,25 +5,28 @@ any pose, keeping his speed.
 
 | | |
 |---|---|
-| Version | 1.2.0 |
+| Version | 1.2.1 |
 | Game | OoT (Switch 2) 1.1.1, title 0400486024DEC000 (other builds: the mod stays off) |
-| Runs on | Windows and Linux (the PC ports Hookshot, Longshot, Triforce, ReLink), Switch / emulator |
-| Needs | [HSML](https://github.com/ClaudioSchmidt/hsml) 2.1 on every platform |
+| Runs on | Windows and Linux (the PC ports Hookshot, Longshot, Triforce, ReLink, ReKarina), Switch / emulator |
+| Needs | [HSML](https://github.com/ClaudioSchmidt/hsml) 2.1.5 on every platform |
 | Download | [GameBanana](https://gamebanana.com/mods/740650) |
 | License | GPL-2.0 (exlaunch) |
 
 ## Tested
 
-Ragdoll Button 1.2.0 with HSML 2.1.0, 2026-11-26. Linux: in WSL with a software renderer.
+Ragdoll Button 1.2.0 with HSML 2.1.0, 2026-11-26; Hookshot v3.0.2 2026-11-27. Linux: in WSL with a software renderer.
 
 | System | Port / emulator | Version | Mod loads | Menu in a save | Played |
 |---|---|---|---|---|---|
+| Windows | Hookshot | v3.0.2 | yes | yes | not yet |
 | Windows | Hookshot | v2.3.2 | yes | yes | not yet |
 | Windows | Triforce | v0.8.3 | yes | yes | not yet |
 | Windows | ReLink | v0.7.9.4 | yes | yes | not yet |
 | Windows | Longshot | v3.2.0 | yes | yes | not yet |
 | Windows | Fritchii | v6.5 | yes | yes | not yet |
 | Windows | Lichii | build-410 | yes | yes | not yet |
+| Windows | ReKarina | 2.0.10 | yes | yes | not yet |
+| Linux | Hookshot | v3.0.2 | yes | not yet | not yet |
 | Linux | Hookshot | v2.3.2 | yes | not yet | not yet |
 | Linux | Triforce | v0.8.3 | yes | not yet | not yet |
 | Linux | Longshot | v3.2.0 | yes | not yet | not yet |

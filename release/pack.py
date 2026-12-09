@@ -1,12 +1,12 @@
 """Pack the release zips (run after the builds): python release/pack.py [pc|switch|all|linux]   (default all)
 
-  pc      release/ragdoll-button-windows-v<V>.zip   after: sh hookshot/build.sh   (out/hookshot/)
-  switch  release/ragdoll-button-switch-v<V>.zip     after: sh build.sh            (out/ragdoll-button/exefs/subsdk7)
-  linux   release/ragdoll-button-linux-v<V>.zip      after: sh hookshot/build.sh linux   (out/linux/; on Linux or WSL)
+  pc      release/v<V>/ragdoll-button-windows-v<V>.zip   after: sh hookshot/build.sh   (out/hookshot/)
+  switch  release/v<V>/ragdoll-button-switch-v<V>.zip     after: sh build.sh            (out/ragdoll-button/exefs/subsdk7)
+  linux   release/v<V>/ragdoll-button-linux-v<V>.zip      after: sh hookshot/build.sh linux   (out/linux/; on Linux or WSL)
 
 <V> is MOD_VERSION in src/config.inc. PC: extracted into the port folder, the mod lands in mods\\Ragdoll Button\\hsml\\
 (1.0.0; before: ...\\hookshot\\, which HSML still reads: delete an old copy, or it loads twice). The HSML loader is its
-own download. Both zips carry the licence notices, the presets in release/presets/ (if any) and release/README.txt.
+own download. Both zips carry the licence notices, the presets in release/presets/ (if any) and release/texts/README.txt.
 1.1.1: no source in the zips; it is on GitHub (https://github.com/ClaudioSchmidt/oot-ragdoll-button, tag v<V>).
 1.2.0: the Switch zip has no Fast Travel notice: the Switch build is a client of HSML's Mod Menu (hsml
 switch/client/hsml_client.inc) and carries no menu, so none of switch/modmenu_nx.inc is in it; the menu needs HSML 2.1.
@@ -52,7 +52,7 @@ def pc():
     files = {
         m + 'hsml/ragdoll-button.dll': 'out/hookshot/ragdoll-button.dll',
         m + 'mod.txt': 'out/hookshot/mod.txt',   # what HSML's mod list shows (written by hookshot/build.sh)
-        'README.txt': 'release/README.txt',
+        'README.txt': 'release/texts/README.txt',
     }
     files.update(LICENCES)
     for f in sorted(os.listdir(os.path.join(root, 'hookshot'))):   # the images of its info in HSML's menu (banner, banner2 ..)
@@ -63,7 +63,7 @@ def pc():
 
 def linux():
     """HSML 2.1, Linux (not released before a run on Linux): the same layout as pc() with the .so of
-    sh hookshot/build.sh linux, and release/README-linux.txt as README.txt (README.txt stays the PC and Switch zips')."""
+    sh hookshot/build.sh linux, and release/texts/README-linux.txt as README.txt (README.txt stays the PC and Switch zips')."""
     m = 'mods/Ragdoll Button/'
     so = os.path.join(root, 'out', 'linux', 'ragdoll-button.so')
     if not os.path.exists(so) or os.path.getmtime(so) < os.path.getmtime(os.path.join(root, 'src', 'config.inc')):
@@ -71,7 +71,7 @@ def linux():
     files = {
         m + 'hsml/ragdoll-button.so': 'out/linux/ragdoll-button.so',
         m + 'mod.txt': 'out/linux/mod.txt',
-        'README.txt': 'release/README-linux.txt',
+        'README.txt': 'release/texts/README-linux.txt',
     }
     files.update(LICENCES)
     for f in sorted(os.listdir(os.path.join(root, 'hookshot'))):
@@ -86,15 +86,31 @@ def switch():
         sys.exit('out/ragdoll-button/exefs/subsdk7 missing or older than src/config.inc: run sh build.sh')
     files = {
         'ragdoll-button/exefs/subsdk7': 'out/ragdoll-button/exefs/subsdk7',
-        'README.txt': 'release/README.txt',
+        'README.txt': 'release/texts/README.txt',
     }
     files.update(LICENCES)
     files.update(presets('OoT-Mods/presets/'))
     return 'ragdoll-button-switch-v%s.zip' % VERSION, files
 
 
+def release_dir(name):
+    """release/v<V>/ for a zip named ...-v<V>.zip: the current version's folder (what goes on GameBanana). A version
+    folder of an older version moves to release/old/ when a newer one is packed (2026-11-27: release/ sorted into
+    v<V>/, old/, texts/, gamebanana/)"""
+    ver = re.search(r'-v(\d+\.\d+\.\d+)\.zip$', name).group(1)
+    rel = os.path.join(root, 'release')
+    for d in os.listdir(rel):
+        if re.fullmatch(r'v\d+\.\d+\.\d+', d) and d != 'v' + ver and os.path.isdir(os.path.join(rel, d)):
+            os.makedirs(os.path.join(rel, 'old'), exist_ok=True)
+            os.replace(os.path.join(rel, d), os.path.join(rel, 'old', d))
+            print('release/%s -> release/old/%s' % (d, d))
+    out = os.path.join(rel, 'v' + ver)
+    os.makedirs(out, exist_ok=True)
+    return out
+
+
 def pack(name, files):
-    out = os.path.join(root, 'release', name)
+    out = os.path.join(release_dir(name), name)
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
         for arc, src in files.items():
             z.write(os.path.join(hsml, src[5:]) if src.startswith('hsml:') else os.path.join(root, src), arc)

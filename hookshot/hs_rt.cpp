@@ -20,6 +20,7 @@ inline LONG InterlockedExchange(volatile LONG* p, LONG v) { return __atomic_exch
 #include <cstring>
 #include "hsml_mod.hpp"
 #include "hsml_menu.hpp"
+#include "hsml_thunk.hpp"
 
 bool HsRagInit();
 bool HsRagCheck();
@@ -56,6 +57,10 @@ const u64 F_CHOOSE = M + 0x2b30de0, F_SLIP = M + 0x2b3d5f0, F_RAG = M + 0x321c04
 // on those; HSML moves the forwarder's jmp into the trampoline.
 const u64 F_CONSUMER = 0x838f5b70, F_PHYS = 0x80175c60, F_MEMSET = 0x8572f300;   // thunk f_83c62360
 const u64 F_NPAD[5] = {0x8566b410, 0x8566ac30, 0x8566b500, 0x8566b5f0, 0x8566ad20};   // thunks f_83c627f0, 800, 810, 820, 830
+// F_MEMSET and F_NPAD are in the SDK module: they move when a build is made from another exefs (Longshot 4.x builds made
+// by players' launchers, 2026-12), the thunks in main don't. Install looks each one up through its thunk (hsml_thunk.hpp)
+const u64 T_MEMSET = 0x83c62360;
+const u64 T_NPAD[5] = {0x83c627f0, 0x83c62800, 0x83c62810, 0x83c62820, 0x83c62830};
 const u64 LR_CONSUMER = 0x801784c0;   // return address of the op-apply call at main+0x1584bc
 const u64 LR_MEMSET = 0x80176584;     // return address of the memset call at main+0x156580
 // return addresses in the npad loop after the 5 stub calls -> style tag ([x29-0x1c], index into OFF_NPAD_STUBS)
@@ -130,7 +135,7 @@ template<int K> u64 D_npad(Ctx* c, u64 a, u64 b, u64 d) {
     u64 lr = c->lr, slot = c->x[22], fp = c->fp;
     u64 r = o_npad[K](c, a, b, d);
     if (!t_inInput)
-        for (auto& e : NPAD_LR) if (e.lr == lr) {
+        for (auto& e : NPAD_LR) if (G(e.lr) == lr) {   // (G: the port's address, hsml_mod.hpp)
             if (!Ready()) break;
             t_inInput = true;
             { InHook h(c); HsOnInput(slot, fp, e.tag); }
@@ -145,7 +150,7 @@ template<int K> u64 D_npad(Ctx* c, u64 a, u64 b, u64 d) {
 u64 D_consumer(Ctx* c, u64 a, u64 b, u64 d) {
     u64 lr = c->lr, cont = c->x[19];
     u64 r = o_consumer(c, a, b, d);
-    if (lr == LR_CONSUMER && Ready()) { InHook h(c); HsOnConsumer(cont); }
+    if (lr == G(LR_CONSUMER) && Ready()) { InHook h(c); HsOnConsumer(cont); }
     return r;
 }
 
@@ -166,7 +171,7 @@ u64 D_phys(Ctx* c, u64 a, u64 b, u64 d) {
     return r;
 }
 u64 D_memset(Ctx* c, u64 a, u64 b, u64 d) {   // memset: compare lr first, nothing else on the common path
-    if (c->lr == LR_MEMSET && t_pfn) {
+    if (c->lr == G(LR_MEMSET) && t_pfn) {
         PhysFrame& f = t_pf[t_pfn - 1];
         if (f.pending && f.cont == c->x[19]) {
             f.pending = false;
@@ -196,10 +201,25 @@ int PageInput(void*, int kind, int a, int b) {
     return 0;
 }
 
+// The function behind the thunk f_<thunk> in this build (0: not found, logged); `known` is where it was when this was made
+u64 Behind(const char* what, u64 thunk, u64 known) {
+    bool moved = false, onThunk = false;
+    u64 g = HsmlBehindThunk(HostOfGuest, thunk, known, &moved, &onThunk);
+    if (!g) HsLog("[oot_ragdoll] %s: not found in this build (not through its thunk f_%llx, and f_%llx not taken as a guess)", what,
+                  static_cast<unsigned long long>(thunk), static_cast<unsigned long long>(known));
+    else if (onThunk) HsLog("[oot_ragdoll] %s: on its thunk f_%llx (it looks its target up when it runs)", what, static_cast<unsigned long long>(thunk));
+    else if (moved) HsLog("[oot_ragdoll] %s: f_%llx in this build (through its thunk f_%llx; f_%llx where this was made)", what,
+                          static_cast<unsigned long long>(g), static_cast<unsigned long long>(thunk), static_cast<unsigned long long>(known));
+    return g;
+}
+
 bool Install() {
-    const u64 need[] = {F_CHOOSE, F_SLIP, F_RAG, F_CAM, F_CONSUMER, F_PHYS, F_MEMSET, F_NPAD[0], F_NPAD[1], F_NPAD[2], F_NPAD[3], F_NPAD[4]};
-    bool ok = true;
-    for (u64 g : need) if (!HostOfGuest(g)) { HsLog("f_%lx missing (Hookshot build changed)", g); ok = false; }
+    u64 fMemset = Behind("memset", T_MEMSET, F_MEMSET), fNpad[5];
+    for (int i = 0; i < 5; i++) fNpad[i] = Behind("npad", T_NPAD[i], F_NPAD[i]);
+    bool ok = fMemset != 0;
+    for (u64 g : fNpad) ok = ok && g;
+    const u64 need[] = {F_CHOOSE, F_SLIP, F_RAG, F_CAM, F_CONSUMER, F_PHYS};
+    for (u64 g : need) if (!HostOfGuest(g)) { HsLog("[oot_ragdoll] f_%llx missing (the game build changed)", static_cast<unsigned long long>(g)); ok = false; }
     if (!ok) return false;
     o_choose = HookGuest("choose", F_CHOOSE, reinterpret_cast<void*>(D_choose));
     o_slip = HookGuest("slipnext", F_SLIP, reinterpret_cast<void*>(D_slip));
@@ -207,10 +227,10 @@ bool Install() {
     o_cam = HookGuest("camapply", F_CAM, reinterpret_cast<void*>(D_cam));
     o_consumer = HookGuest("consumer", F_CONSUMER, reinterpret_cast<void*>(D_consumer));
     o_phys = HookGuest("physafter", F_PHYS, reinterpret_cast<void*>(D_phys));
-    o_memset = HookGuest("physafter-memset", F_MEMSET, reinterpret_cast<void*>(D_memset));
+    o_memset = HookGuest("physafter-memset", fMemset, reinterpret_cast<void*>(D_memset));
     void* npad[5] = {reinterpret_cast<void*>(D_npad<0>), reinterpret_cast<void*>(D_npad<1>), reinterpret_cast<void*>(D_npad<2>),
                      reinterpret_cast<void*>(D_npad<3>), reinterpret_cast<void*>(D_npad<4>)};
-    for (int i = 0; i < 5; i++) o_npad[i] = HookGuest("npad", F_NPAD[i], npad[i]);
+    for (int i = 0; i < 5; i++) o_npad[i] = HookGuest("npad", fNpad[i], npad[i]);
     ok = o_choose && o_slip && o_rag && o_cam && o_consumer && o_phys && o_memset;
     for (auto f : o_npad) ok = ok && f;
     // get-up voice: optional (without it the game's own plays)
@@ -232,20 +252,20 @@ bool HsReadable(uintptr_t g) {
     for (auto& r : cache) if (g >= r.lo && g < r.hi) return true;
 #ifdef _WIN32
     MEMORY_BASIC_INFORMATION mbi;
-    if (!VirtualQuery(reinterpret_cast<void*>(g + HS_MEM), &mbi, sizeof mbi)) return false;
+    if (!VirtualQuery(reinterpret_cast<void*>(g + HsMem()), &mbi, sizeof mbi)) return false;
     if (mbi.State != MEM_COMMIT || (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) || !mbi.Protect) return false;
-    u64 lo = reinterpret_cast<u64>(mbi.BaseAddress) - HS_MEM;
+    u64 lo = reinterpret_cast<u64>(mbi.BaseAddress) - HsMem();
     cache[next++ % 32] = {lo, lo + mbi.RegionSize};
     return true;
 #else   // the mapping that holds it, from /proc/self/maps: readable ("r" first in its rights)
-    u64 a = g + HS_MEM;
+    u64 a = g + HsMem();
     FILE* f = fopen("/proc/self/maps", "r");
     if (!f) return false;
     char line[512]; bool ok = false;
     while (fgets(line, sizeof line, f)) {
         char* e; u64 lo = strtoull(line, &e, 16), hi = *e == '-' ? strtoull(e + 1, &e, 16) : 0;
         if (a < lo || a >= hi) continue;
-        if (*e == ' ' && e[1] == 'r') { ok = lo >= HS_MEM; if (ok) cache[next++ % 32] = {lo - HS_MEM, hi - HS_MEM}; }
+        if (*e == ' ' && e[1] == 'r') { ok = lo >= HsMem(); if (ok) cache[next++ % 32] = {lo - HsMem(), hi - HsMem()}; }
         break;
     }
     fclose(f);

@@ -107,7 +107,7 @@ static_assert(offsetof(Tune, rollAlong) == 0xd8 && offsetof(Tune, kick) == 0xdc 
 const Config D_CFG;   // the defaults (reset, "changed" marks)
 const Tune D_TUNE;
 
-constexpr const char* MOD_VERSION = "1.2.0";
+constexpr const char* MOD_VERSION = "1.2.1";
 constexpr int CONFIG_VERSION = 10; // bump when voice defaults change: older files get them reset
 constexpr struct { const char* n; u64 m; } BUTTONS[] = {{"none", 0}, {"a", 1}, {"b", 2}, {"x", 4}, {"y", 8},
     {"lstick", 0x10}, {"rstick", 0x20}, {"l", 0x40}, {"r", 0x80}, {"zl", 0x100}, {"zr", 0x200}, {"plus", 0x400},

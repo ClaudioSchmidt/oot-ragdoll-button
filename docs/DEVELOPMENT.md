@@ -8,7 +8,7 @@ One source runs in two places:
 - Hookshot: a HSML mod with an in-game settings menu (branch `fun-control` = 0.10.0, on top of `hookshot`; not merged
   into master yet).
 
-GPL-2.0 (exlaunch). Controls and settings: [release/README.txt](release/README.txt). How the game's ragdoll works:
+GPL-2.0 (exlaunch). Controls and settings: [release/texts/README.txt](../release/texts/README.txt). How the game's ragdoll works:
 [FINDINGS.md](FINDINGS.md).
 
 ## Users
